@@ -1,0 +1,200 @@
+<div class="flex flex-col gap-6">
+  <header class="flex items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold text-neutral-50">Servicios</h1>
+      <p class="text-sm text-neutral-400">Tus servicios y sus planes de precios.</p>
+    </div>
+    <button type="button" class="admin-btn-primary" (click)="startNew()">Nuevo servicio</button>
+  </header>
+
+  <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-6 items-start">
+    <div class="admin-card p-0 overflow-hidden">
+      @if (loading()) {
+        <p class="p-6 text-sm text-neutral-400">Cargando…</p>
+      } @else if (services().length === 0) {
+        <p class="p-6 text-sm text-neutral-400">Aún no hay servicios.</p>
+      } @else {
+        <ul class="divide-y divide-ink-800">
+          @for (service of services(); track service.id) {
+            <li class="flex items-center gap-3 px-4 py-3" [class.bg-ink-800]="selectedId() === service.id">
+              <button type="button" class="flex-1 min-w-0 text-left cursor-pointer" (click)="select(service)">
+                <span class="block text-neutral-100 truncate">
+                  {{ service.name }}
+                  @if (!service.isActive) {
+                    <span class="ml-1 text-xs text-neutral-500">(inactivo)</span>
+                  }
+                </span>
+                <span class="block text-xs text-neutral-500">{{ service.type }} · {{ service.plans.length }} plan(es)</span>
+              </button>
+              <button type="button" class="admin-btn-danger admin-btn-sm" [disabled]="saving()" (click)="remove(service)">Eliminar</button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+
+    @if (selectedId() !== null) {
+      <div class="flex flex-col gap-6">
+        <form class="admin-card flex flex-col gap-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-semibold text-neutral-50">
+              {{ selectedId() === 'new' ? 'Nuevo servicio' : 'Editar servicio' }}
+            </h2>
+            <button type="button" class="admin-btn admin-btn-sm" (click)="close()">Cerrar</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="service-name" class="admin-label">Nombre *</label>
+              <input id="service-name" class="admin-input" formControlName="name" />
+            </div>
+            <div>
+              <label for="service-type" class="admin-label">Tipo</label>
+              <select id="service-type" class="admin-input" formControlName="type">
+                @for (type of serviceTypes; track type.value) {
+                  <option [value]="type.value">{{ type.label }}</option>
+                }
+              </select>
+            </div>
+          </div>
+          <div>
+            <label for="service-description" class="admin-label">Descripción</label>
+            <textarea id="service-description" rows="4" class="admin-input" formControlName="description"></textarea>
+          </div>
+          <div>
+            <label for="service-link" class="admin-label">Enlace</label>
+            <input id="service-link" class="admin-input" formControlName="link" placeholder="https://…" />
+          </div>
+          <div>
+            <label for="service-logo" class="admin-label">Logo</label>
+            <div class="flex items-center gap-3">
+              @if (form.controls.logoUrl.value) {
+                <img [src]="assetUrl(form.controls.logoUrl.value)" alt="" class="w-10 h-10 rounded-lg object-contain border border-ink-700" />
+              }
+              <input id="service-logo" class="admin-input flex-1" formControlName="logoUrl" placeholder="/uploads/projects/…" />
+              <label class="admin-btn cursor-pointer whitespace-nowrap" [class.opacity-50]="uploadingLogo()">
+                {{ uploadingLogo() ? 'Subiendo…' : 'Subir' }}
+                <input type="file" class="hidden" accept=".jpg,.jpeg,.png,.gif,.webp" [disabled]="uploadingLogo()" (change)="onLogoSelected($event)" />
+              </label>
+            </div>
+          </div>
+          <label class="inline-flex items-center gap-2 text-sm text-neutral-300">
+            <input type="checkbox" class="accent-mxpink-500" formControlName="isActive" />
+            Activo
+          </label>
+
+          @if (error()) {
+            <p role="alert" class="text-sm text-red-400">{{ error() }}</p>
+          }
+
+          <div class="flex justify-end">
+            <button type="submit" class="admin-btn-primary" [disabled]="saving()">
+              {{ saving() ? 'Guardando…' : 'Guardar' }}
+            </button>
+          </div>
+        </form>
+
+        @if (selectedService(); as service) {
+          <section class="admin-card flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-semibold text-neutral-50">Planes</h2>
+              <button type="button" class="admin-btn admin-btn-sm" (click)="newPlan()">Añadir plan</button>
+            </div>
+
+            @if (service.plans.length === 0 && editingPlanId() === null) {
+              <p class="text-sm text-neutral-500">Este servicio aún no tiene planes.</p>
+            }
+
+            <ul class="flex flex-col gap-3">
+              @for (plan of service.plans; track plan.id) {
+                @if (editingPlanId() !== plan.id) {
+                  <li class="flex items-start gap-3 rounded-xl border border-ink-700 p-3">
+                    <div class="flex-1 min-w-0">
+                      <p class="text-neutral-100">
+                        {{ plan.name }}
+                        @if (plan.isFeatured) {
+                          <span class="ml-1 text-xs text-mxgold-400">Destacado</span>
+                        }
+                      </p>
+                      <p class="text-sm text-neutral-400">{{ plan.price }} {{ plan.currency }} · {{ billingLabel(plan.billingPeriod) }}</p>
+                      @if (plan.features?.length) {
+                        <p class="text-xs text-neutral-500 truncate">{{ plan.features!.join(' · ') }}</p>
+                      }
+                    </div>
+                    <button type="button" class="admin-btn admin-btn-sm" (click)="editPlan(plan)">Editar</button>
+                    <button type="button" class="admin-btn-danger admin-btn-sm" (click)="removePlan(plan)">Eliminar</button>
+                  </li>
+                } @else {
+                  <li><ng-container *ngTemplateOutlet="planEditor" /></li>
+                }
+              }
+              @if (editingPlanId() === 'new') {
+                <li><ng-container *ngTemplateOutlet="planEditor" /></li>
+              }
+            </ul>
+          </section>
+        } @else if (selectedId() === 'new') {
+          <p class="text-sm text-neutral-500">Guarda el servicio para poder añadirle planes.</p>
+        }
+      </div>
+    }
+  </div>
+</div>
+
+<ng-template #planEditor>
+  <form class="rounded-xl border border-mxpink-500/50 p-4 flex flex-col gap-4" [formGroup]="planForm" (ngSubmit)="savePlan()" novalidate>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label for="plan-name" class="admin-label">Nombre *</label>
+        <input id="plan-name" class="admin-input" formControlName="name" />
+      </div>
+      <div>
+        <label for="plan-period" class="admin-label">Periodo de facturación</label>
+        <select id="plan-period" class="admin-input" formControlName="billingPeriod">
+          @for (period of billingPeriods; track period.value) {
+            <option [value]="period.value">{{ period.label }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label for="plan-price" class="admin-label">Precio *</label>
+        <input id="plan-price" type="number" min="0" step="0.01" class="admin-input" formControlName="price" />
+      </div>
+      <div>
+        <label for="plan-currency" class="admin-label">Moneda *</label>
+        <input id="plan-currency" class="admin-input" formControlName="currency" placeholder="USD" />
+      </div>
+    </div>
+    <div>
+      <label for="plan-description" class="admin-label">Descripción</label>
+      <textarea id="plan-description" rows="2" class="admin-input" formControlName="description"></textarea>
+    </div>
+
+    <fieldset class="flex flex-col gap-2">
+      <legend class="admin-label">Características</legend>
+      @for (feature of features.controls; track $index; let i = $index) {
+        <div class="flex gap-2">
+          <input class="admin-input flex-1" [formControl]="feature" [attr.aria-label]="'Característica ' + (i + 1)" />
+          <button type="button" class="admin-btn-danger admin-btn-sm" (click)="removeFeature(i)" aria-label="Quitar característica">✕</button>
+        </div>
+      }
+      <div>
+        <button type="button" class="admin-btn admin-btn-sm" (click)="addFeature()">Añadir característica</button>
+      </div>
+    </fieldset>
+
+    <label class="inline-flex items-center gap-2 text-sm text-neutral-300">
+      <input type="checkbox" class="accent-mxpink-500" formControlName="isFeatured" />
+      Plan destacado
+    </label>
+
+    @if (planError()) {
+      <p role="alert" class="text-sm text-red-400">{{ planError() }}</p>
+    }
+
+    <div class="flex justify-end gap-2">
+      <button type="button" class="admin-btn" (click)="cancelPlan()">Cancelar</button>
+      <button type="submit" class="admin-btn-primary" [disabled]="saving()">Guardar plan</button>
+    </div>
+  </form>
+</ng-template>

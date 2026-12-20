@@ -37,7 +37,8 @@ export class Project {
   hasSingleImage = computed(() => (this.project()?.images?.length ?? 0) === 1);
   technologies = computed(() => this.project()?.projectTechnologies?.map(pt => pt.technology) ?? []);
   imageUrls = computed(() =>
-    (this.project()?.images ?? []).map(img => ({
+    // The main image goes first, so it is the one shown when the page opens.
+    [...(this.project()?.images ?? [])].sort((a, b) => Number(b.isMain) - Number(a.isMain)).map(img => ({
       ...img,
       url: `${environment.apiUrl}${img.url}`
     }))

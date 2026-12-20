@@ -1,0 +1,40 @@
+<div class="flex flex-col gap-6">
+  <header>
+    <h1 class="text-2xl font-semibold text-neutral-50">Tecnologías</h1>
+    <p class="text-sm text-neutral-400">Las tecnologías que puedes asignar a tus proyectos.</p>
+  </header>
+
+  <form class="admin-card flex flex-col sm:flex-row gap-3 sm:items-end" (ngSubmit)="create()">
+    <div class="flex-1">
+      <label for="new-technology" class="admin-label">Nueva tecnología</label>
+      <input id="new-technology" class="admin-input" [formControl]="newName" placeholder="Ej. TypeScript" />
+    </div>
+    <button type="submit" class="admin-btn-primary" [disabled]="busy()">Añadir</button>
+  </form>
+
+  <div class="admin-card p-0 overflow-hidden">
+    @if (loading()) {
+      <p class="p-6 text-sm text-neutral-400">Cargando…</p>
+    } @else if (sorted().length === 0) {
+      <p class="p-6 text-sm text-neutral-400">Aún no hay tecnologías.</p>
+    } @else {
+      <ul class="divide-y divide-ink-800">
+        @for (technology of sorted(); track technology.id) {
+          <li class="flex items-center gap-3 px-6 py-3">
+            @if (editingId() === technology.id) {
+              <input class="admin-input flex-1" [formControl]="editName" [attr.aria-label]="'Nuevo nombre de ' + technology.name"
+                (keydown.enter)="saveEdit(technology)" (keydown.escape)="cancelEdit()" />
+              <button type="button" class="admin-btn-primary admin-btn-sm" [disabled]="busy()" (click)="saveEdit(technology)">Guardar</button>
+              <button type="button" class="admin-btn admin-btn-sm" (click)="cancelEdit()">Cancelar</button>
+            } @else {
+              <span class="flex-1 text-neutral-100">{{ technology.name }}</span>
+              <span class="text-xs text-neutral-500">{{ usage().get(technology.id) ?? 0 }} proyecto(s)</span>
+              <button type="button" class="admin-btn admin-btn-sm" (click)="startEdit(technology)">Renombrar</button>
+              <button type="button" class="admin-btn-danger admin-btn-sm" [disabled]="busy()" (click)="remove(technology)">Eliminar</button>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</div>
